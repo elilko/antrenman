@@ -47,6 +47,7 @@ function readAll() {
 let sets = [];                 // zamana göre sıralı: {id, t, ex, kg, reps, rir}
 let kv = { custom: [], over: {}, ex: 'bench', step: 2.5, backupAt: 0 };
 let tab = 'train', weekShift = 0, historyDays = 15;
+let mapMode = 'week', mapTotal = {};
 let draft = { kg: 20, reps: 10, rir: 2 };
 let lastSaved = null, savedAt = 0, busy = false;
 let persisted = false, installPrompt = null;
@@ -140,34 +141,66 @@ function updatePreview() {
   if (p) p.textContent = okReps(draft.reps) ? pointsText(getEx(kv.ex).shares, draft.reps, draft.rir) : 'Tekrar 1 ile 200 arasında olmalı';
 }
 
+// Köşe noktalarından yumuşak kapalı bir şekil çizer.
+function blob(points) {
+  const p = points.split(' ').map(s => s.split(',').map(Number)), n = p.length;
+  const at = i => p[(i + n) % n], r = x => Math.round(x * 10) / 10;
+  let d = `M${p[0]}`;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    d += `C${r(b[0] + (c[0] - a[0]) / 7)},${r(b[1] + (c[1] - a[1]) / 7)} ${r(c[0] - (e[0] - b[0]) / 7)},${r(c[1] - (e[1] - b[1]) / 7)} ${c}`;
+  }
+  return d + 'Z';
+}
+function bodySvg(parts, total, mode, label) {
+  const half = `<path class="skin" d="${blob(OUTLINE)}"/>` + parts.map(([k, pts]) =>
+    `<path class="m h${heatLevel(total[k], mode)}" data-act="muscle" data-k="${k}" d="${blob(pts)}"/>`).join('');
+  return `<figure><svg viewBox="16 4 168 432" role="img" aria-label="Vücudun ${label} tarafı, değerler aşağıdaki listede">
+    <ellipse class="skin" cx="100" cy="29" rx="16" ry="21"/><g>${half}</g><g transform="translate(200 0) scale(-1 1)">${half}</g></svg>
+    <figcaption>${label[0].toLocaleUpperCase('tr') + label.slice(1)}</figcaption></figure>`;
+}
+
 function weekView() {
-  const a = weekStart(weekShift), b = weekStart(weekShift + 1);
+  const day = mapMode === 'day';
+  const at = shift => {
+    if (!day) return weekStart(shift);
+    const d = dayStart(Date.now()); d.setDate(d.getDate() + shift); return d;
+  };
+  const a = at(weekShift), b = at(weekShift + 1);
   const list = sets.filter(s => s.t >= a.getTime() && s.t < b.getTime());
   const total = {}, parts = {};
   for (const s of list) {
     const e = getEx(s.ex), pts = scoreSet(e.shares, s.reps, s.rir);
     for (const k in pts) {
       total[k] = (total[k] || 0) + pts[k];
-      const p = (parts[k] ??= {})[e.id] ??= { name: e.name, n: 0, pts: 0 };
-      p.n++; p.pts += pts[k];
+      const p = (parts[k] ??= {})[e.id] ??= { name: e.name, n: 0, pts: 0, rir: 0 };
+      p.n++; p.pts += pts[k]; p.rir += s.rir;
     }
   }
+  mapTotal = total;
   const end = new Date(b); end.setDate(end.getDate() - 1);
   const d = x => x.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-  const max = Math.max(10, ...Object.values(total));
-  const keys = Object.keys(MUSCLES).sort((x, y) => (total[y] || 0) - (total[x] || 0));
+  const dates = day ? a.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) : d(a) + ' – ' + d(end);
+  const title = [day ? 'Bugün' : 'Bu hafta', day ? 'Dün' : 'Geçen hafta'][-weekShift] || dates;
+  const [x, y, z] = HEAT[mapMode], max = Math.max(z, ...Object.values(total));
+  const keys = Object.keys(MUSCLES).sort((p, q) => (total[q] || 0) - (total[p] || 0));
   const hit = keys.filter(k => total[k]), missed = keys.filter(k => !total[k]);
-  return `<div class="weeknav"><button data-act="week" data-n="-1" aria-label="Önceki hafta">‹</button>
-      <div><h1>${weekShift === 0 ? 'Bu hafta' : weekShift === -1 ? 'Geçen hafta' : d(a) + ' – ' + d(end)}</h1>
-      <span class="dim small">${weekShift > -2 ? d(a) + ' – ' + d(end) + ', ' : ''}${list.length} set</span></div>
-      <button data-act="week" data-n="1" aria-label="Sonraki hafta" ${weekShift === 0 ? 'disabled' : ''}>›</button></div>
-    ${hit.length ? hit.map(k => `<details class="muscle"><summary><div class="top"><span>${MUSCLES[k]}</span><b class="num">${fmt(total[k], 1)}</b></div>
-      <div class="bar"><i style="width:${(total[k] / max * 100).toFixed(1)}%"></i></div></summary>
-      <div class="parts small">${Object.values(parts[k]).sort((x, y) => y.pts - x.pts).map(p =>
-        `<div class="setline"><span>${esc(p.name)}, ${p.n} set</span><span class="num">${fmt(p.pts, 1)}</span></div>`).join('')}</div></details>`).join('')
-      + `<p class="dim small" style="margin-top:14px">Puanlar tahminidir. 1 puan, kabaca o kası doğrudan çalıştıran bir zorlu set demek. Hangi hareketten geldiğini görmek için kasa dokun.</p>
-      ${missed.length ? `<p class="dim small">Puan almayanlar: ${missed.map(k => MUSCLES[k]).join(', ')}</p>` : ''}`
-    : '<div class="empty">Bu haftada kayıtlı set yok.</div>'}`;
+  const ranges = ['0', `${x}’${x === 2 ? 'nin' : 'ün'} altı`, `${x}+`, `${y}+`, `${z}+`];
+  return `<div class="seg two"><button data-act="mode" data-m="day" aria-pressed="${day}">Gün</button><button data-act="mode" data-m="week" aria-pressed="${!day}">Hafta</button></div>
+    <div class="weeknav"><button data-act="week" data-n="-1" aria-label="${day ? 'Önceki gün' : 'Önceki hafta'}">‹</button>
+      <div><h1>${title}</h1><span class="dim small">${title === dates ? '' : dates + ', '}${list.length} set</span></div>
+      <button data-act="week" data-n="1" aria-label="${day ? 'Sonraki gün' : 'Sonraki hafta'}" ${weekShift === 0 ? 'disabled' : ''}>›</button></div>
+    <div class="bodies">${bodySvg(FRONT, total, mapMode, 'ön')}${bodySvg(BACK, total, mapMode, 'arka')}</div>
+    <div class="legend">${HEAT_NAMES.map((n, i) => `<span><i class="h${i}"></i>${n}<br><span class="dim num">${ranges[i]}</span></span>`).join('')}</div>
+    <p id="muscle-info" class="small" aria-live="polite">${list.length ? 'Puanını görmek için bir kasa dokun.' : day ? 'Bu günde kayıtlı set yok.' : 'Bu haftada kayıtlı set yok.'}</p>
+    ${hit.map(k => { const l = heatLevel(total[k], mapMode); return `<details class="muscle"><summary><div class="top"><span>${MUSCLES[k]} <span class="dim small">${HEAT_NAMES[l]}</span></span><b class="num">${fmt(total[k], 1)}</b></div>
+      <div class="bar"><i class="h${l}" style="width:${(total[k] / max * 100).toFixed(1)}%"></i></div></summary>
+      <div class="parts small">${Object.values(parts[k]).sort((p, q) => q.pts - p.pts).map(p =>
+        `<div class="setline"><span>${esc(p.name)}, ${p.n} set, ortalama ${fmt(p.rir / p.n, 1)} tekrar kaldı</span><span class="num">${fmt(p.pts, 1)}</span></div>`).join('')}</div></details>`; }).join('')}
+    ${hit.length && missed.length ? `<p class="dim small" style="margin-top:14px">Puan almayanlar: ${missed.map(k => MUSCLES[k]).join(', ')}</p>` : ''}
+    <p class="dim small" style="margin-top:14px">1 puan, kabaca o kası doğrudan çalıştıran bir zorlu set. ${day
+      ? 'Bir günde ilk setler en çok katkıyı verir, her ek setin katkısı azalır; 11 puandan sonra ek fayda belirsiz.'
+      : 'Haftada 4 puanın altı, büyüme için ölçülebilen en düşük miktarın altında kalır. Arttıkça fayda sürer ama her ek setin katkısı azalır.'} Renkler tahmindir, yorgunluk ölçümü değildir.</p>`;
 }
 
 function historyView() {
@@ -202,8 +235,10 @@ function settingsView() {
     <button class="wide" data-act="manage">Kas paylarını düzenle</button>
     <h2>Puan nasıl hesaplanıyor?</h2>
     <p>Kas payı × tükenişe yakınlık × tekrar katsayısı.</p>
-    <p class="small dim">Kas payı ana kasta 1, yardımcı kasta 0,5.<br>Kalan tekrar 0-2 ise 1; 3 ise 0,9; 4 ise 0,8; 5 ise 0,7; 6 ve üstü ise 0,5.<br>5-30 tekrar 1; 1-4 tekrar 0,7; 30 üstü 0,5.</p>
-    <p class="small dim">Set sayımı Pelland ve ark. (2025), tükenişe yakınlığın yönü Robinson ve ark. (2024) ile Refalo ve ark. (2024), tekrar aralığı Lopez ve ark. (2021) çalışmalarına dayanır. Kalan tekrar ve tekrar katsayılarının kesin değerleri tahmindir. Bu puanlar vücudunda yapılmış bir ölçüm değildir.</p>`;
+    <p class="small dim">Kas payı ana kasta 1, yardımcı kasta 0,5.<br>Kalan tekrar 0-2 ise 1; 3 ise 0,9; 4 ise 0,8; 5 ise 0,7; 6 ve üstü ise 0,5.<br>4-30 tekrar 1; 1-3 tekrar 0,7; 30 üstü 0,5.</p>
+    <p class="small dim">İnsanlar tükenişe kalan tekrarı ortalama 1 eksik tahmin ediyor: 2 dediğinde aslında 3 kalmış olabilir.</p>
+    <p class="small dim">Set sayımı Pelland ve ark. (2025), tükenişe yakınlığın yönü Robinson ve ark. (2024) ile Refalo ve ark. (2024), tekrar aralığı Lopez ve ark. (2021) çalışmalarına dayanır. Haftalık renkler Pelland ve ark. (2025), günlük üst sınır Remmert ve ark. ön baskısından gelir. Katsayıların kesin değerleri ile günlük 2 ve 5 puan sınırları tahmindir. Bu puanlar vücudunda yapılmış bir ölçüm değildir.</p>
+    <p class="small dim">Sürüm 2</p>`;
 }
 
 // ---------- Alt pencereler ----------
@@ -379,6 +414,12 @@ const actions = {
     await write(x => x.delete(id));
     sets = sets.filter(s => s.id !== id); lastSaved = null;
     render(); updatePreview(); toast('Son set geri alındı');
+  },
+  mode(b) { mapMode = b.dataset.m; weekShift = 0; render(); },
+  muscle(b) {
+    const k = b.dataset.k, p = mapTotal[k] || 0;
+    view.querySelectorAll('.m').forEach(m => m.classList.toggle('sel', m.dataset.k === k));
+    $('#muscle-info').innerHTML = `<b>${MUSCLES[k]}: ${fmt(p, 1)} puan</b>, ${HEAT_NAMES[heatLevel(p, mapMode)].toLocaleLowerCase('tr')}`;
   },
   week(b) { weekShift = Math.min(0, weekShift + Number(b.dataset.n)); render(); goTop(); },
   more() { historyDays += 15; render(); },

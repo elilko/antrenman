@@ -92,8 +92,21 @@ p { margin: 0 0 12px; }
 .muscle .top { display: flex; justify-content: space-between; }
 .muscle .top b { font-size: 18px; }
 .bar { height: 8px; background: var(--panel); border-radius: 4px; margin-top: 6px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bar i { display: block; height: 100%; border-radius: 4px; }
 .muscle .parts { padding: 0 0 12px 12px; }
+
+.seg.two { grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
+.bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bodies figure { margin: 0; text-align: center; }
+.bodies svg { display: block; width: 100%; max-height: 46dvh; }
+.bodies figcaption { font-size: 14px; color: var(--dim); }
+.skin { fill: #2a2e34; }
+.m { stroke: var(--bg); stroke-width: 1.2; cursor: pointer; }
+.m.sel { stroke: var(--text); stroke-width: 2; }
+path.h0 { fill: #434953; } path.h1 { fill: #7d3b34; } path.h2 { fill: #c4502f; } path.h3 { fill: #f28c28; } path.h4 { fill: #ffe07a; }
+i.h0 { background: #434953; } i.h1 { background: #7d3b34; } i.h2 { background: #c4502f; } i.h3 { background: #f28c28; } i.h4 { background: #ffe07a; }
+.legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 10px 0; font-size: 12px; line-height: 1.3; text-align: center; }
+.legend i { display: block; height: 10px; border-radius: 3px; margin-bottom: 4px; }
 
 /* Listeler */
 .row {

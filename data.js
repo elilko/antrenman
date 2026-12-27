@@ -99,10 +99,53 @@ const BUILTIN = RAW.map(([id, name, group, main, side, evidence, extra]) => {
 const RIR_FACTOR = [1, 1, 1, 0.9, 0.8, 0.7, 0.5];
 
 function repFactor(reps) {
-  if (reps < 5) return 0.7;
+  if (reps < 4) return 0.7;
   if (reps <= 30) return 1;
   return 0.5;
 }
+
+// Isı haritası basamakları (puan = etkili set).
+// Hafta: Pelland ve ark. 2025 (4 = ölçülebilir en düşük miktar, 5-10, 11-18, 19+ basamakları).
+// Gün: Remmert ve ark. ön baskısı (yaklaşık 11 setten sonra ek fayda belirsiz); 2 ve 5 sınırları tahmin.
+const HEAT = { day: [2, 5, 11], week: [4, 11, 19] };
+const HEAT_NAMES = ['Yok', 'Hafif', 'Orta', 'Yüksek', 'Çok yüksek'];
+function heatLevel(points, mode) {
+  if (!(points > 0)) return 0;
+  const p = Math.round(points * 100) / 100;
+  return 1 + HEAT[mode].filter(x => p >= x).length;
+}
+
+// Vücut çizimi: yalnızca sağ yarının köşe noktaları, sol yarı aynalanır.
+const OUTLINE = '100,46 110,47 111,62 126,70 146,75 156,90 160,120 164,150 172,175 176,212 180,234 174,246 167,236 166,212 154,176 149,150 143,120 140,106 138,130 128,168 134,205 140,240 136,285 128,318 132,350 125,392 120,413 127,427 118,431 106,429 109,410 107,360 109,318 104,262 101,222 100,222';
+const FOREARM = '152,153 162,151 169,172 173,205 167,207 158,182';
+const FRONT = [
+  ['gogus', '102,82 120,80 133,88 136,101 127,113 111,115 102,110'],
+  ['onOmuz', '130,76 143,79 148,90 145,103 139,99 135,88'],
+  ['yanOmuz', '147,79 154,87 157,100 154,111 149,106 151,92'],
+  ['pazi', '144,108 152,114 157,130 157,146 151,147 146,130'],
+  ['onKol', FOREARM],
+  ['karin', '101,119 113,120 117,140 116,165 111,190 101,206'],
+  ['onBacak', '127,212 134,222 137,250 133,285 127,309 121,300 125,262'],
+  ['onBacak', '110,281 115,290 118,304 113,311 109,298'],
+  ['rectus', '117,212 124,222 123,258 119,297 114,280 112,245'],
+  ['icBacak', '102,219 110,221 111,248 109,277 106,268 103,244'],
+  ['baldir', '127,326 131,348 127,380 124,355'],
+  ['baldir', '110,330 114,352 111,380 108,355'],
+];
+const BACK = [
+  ['ustSirt', '101,58 109,64 122,72 130,80 122,96 113,112 101,132'],
+  ['arkaOmuz', '133,77 145,80 149,93 142,102 130,92'],
+  ['yanOmuz', '149,81 155,90 157,104 154,113 151,98'],
+  ['arkaKol', '143,107 151,109 158,124 159,144 152,148 147,130'],
+  ['onKol', FOREARM],
+  ['kanat', '126,98 138,107 136,128 128,152 119,160 110,150 106,134 116,114'],
+  ['bel', '101,138 106,143 113,160 113,176 101,187'],
+  ['yanKalca', '116,181 127,178 134,196 129,201 116,193'],
+  ['kalca', '101,194 113,196 129,206 134,219 126,235 110,237 102,229'],
+  ['arkaBacak', '114,242 127,240 134,255 129,290 124,314 118,297 114,268'],
+  ['arkaBacak', '104,240 111,243 112,270 115,300 110,314 107,285'],
+  ['baldir', '110,326 118,320 128,328 131,350 125,380 118,388 111,375 108,350'],
+];
 
 // Bir setin kas kas puanı: pay × tükenişe yakınlık × tekrar katsayısı
 function scoreSet(shares, reps, rir) {

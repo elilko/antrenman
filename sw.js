@@ -1,6 +1,6 @@
 'use strict';
 // Uygulamayı internetsiz açar. Herhangi bir dosya değişince SURUM'u bir artır, yoksa telefon eskisini göstermeye devam eder.
-const SURUM = 1;
+const SURUM = 2;
 const PREFIX = 'antrenman-takip-';
 const CACHE = PREFIX + SURUM;
 const FILES = ['./', 'index.html', 'style.css', 'data.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
