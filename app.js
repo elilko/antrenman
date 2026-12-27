@@ -141,22 +141,30 @@ function updatePreview() {
   if (p) p.textContent = okReps(draft.reps) ? pointsText(getEx(kv.ex).shares, draft.reps, draft.rir) : 'Tekrar 1 ile 200 arasında olmalı';
 }
 
-// Köşe noktalarından yumuşak kapalı bir şekil çizer.
+// Köşe noktalarından yumuşak kapalı bir şekil çizer; ! ile biten noktalar sivri kalır.
 function blob(points) {
-  const p = points.split(' ').map(s => s.split(',').map(Number)), n = p.length;
-  const at = i => p[(i + n) % n], r = x => Math.round(x * 10) / 10;
-  let d = `M${p[0]}`;
-  for (let i = 0; i < n; i++) {
-    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    d += `C${r(b[0] + (c[0] - a[0]) / 7)},${r(b[1] + (c[1] - a[1]) / 7)} ${r(c[0] - (e[0] - b[0]) / 7)},${r(c[1] - (e[1] - b[1]) / 7)} ${c}`;
-  }
+  const p = points.split(' ').map(s => ({ x: parseFloat(s), y: parseFloat(s.split(',')[1]), sharp: s.endsWith('!') })), n = p.length;
+  const at = i => p[(i + n) % n], r = v => Math.round(v * 10) / 10;
+  const bend = (i, dir) => {          // noktanın teğeti yönündeki denetim noktası
+    const c = at(i), a = at(i - 1), b = at(i + 1), o = dir > 0 ? b : a;
+    if (c.sharp) return `${r(c.x + (o.x - c.x) / 4)},${r(c.y + (o.y - c.y) / 4)}`;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = dir * Math.hypot(o.x - c.x, o.y - c.y) / 3 / len;
+    return `${r(c.x + (b.x - a.x) * k)},${r(c.y + (b.y - a.y) * k)}`;
+  };
+  let d = `M${p[0].x},${p[0].y}`;
+  for (let i = 0; i < n; i++) d += `C${bend(i, 1)} ${bend(i + 1, -1)} ${at(i + 1).x},${at(i + 1).y}`;
   return d + 'Z';
 }
 function bodySvg(parts, total, mode, label) {
-  const half = `<path class="skin" d="${blob(OUTLINE)}"/>` + parts.map(([k, pts]) =>
-    `<path class="m h${heatLevel(total[k], mode)}" data-act="muscle" data-k="${k}" d="${blob(pts)}"/>`).join('');
-  return `<figure><svg viewBox="16 4 168 432" role="img" aria-label="Vücudun ${label} tarafı, değerler aşağıdaki listede">
-    <ellipse class="skin" cx="100" cy="29" rx="16" ry="21"/><g>${half}</g><g transform="translate(200 0) scale(-1 1)">${half}</g></svg>
+  const id = label === 'ön' ? 'f' : 'b', skin = blob(OUTLINE), head = blob(HEAD);
+  const half = `<path class="skin" d="${skin}"/><path class="skin" d="${head}"/>` + parts.map(([k, pts]) => {
+    const d = blob(pts);
+    return (k ? `<path class="m h${heatLevel(total[k], mode)}" data-act="muscle" data-k="${k}" d="${d}"/>` : `<path class="part" d="${d}"/>`)
+      + `<path class="shade" fill="url(#${id}-light)" d="${d}"/>`;
+  }).join('');
+  return `<figure><svg viewBox="-198 4 396 902" role="img" aria-label="Vücudun ${label} tarafı, değerler aşağıdaki listede">
+    <defs><radialGradient id="${id}-light" cx=".42" cy=".34" r=".72"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient></defs>
+    <g>${half}</g><g transform="scale(-1 1)">${half}</g></svg>
     <figcaption>${label[0].toLocaleUpperCase('tr') + label.slice(1)}</figcaption></figure>`;
 }
 
@@ -238,7 +246,7 @@ function settingsView() {
     <p class="small dim">Kas payı ana kasta 1, yardımcı kasta 0,5.<br>Kalan tekrar 0-2 ise 1; 3 ise 0,9; 4 ise 0,8; 5 ise 0,7; 6 ve üstü ise 0,5.<br>4-30 tekrar 1; 1-3 tekrar 0,7; 30 üstü 0,5.</p>
     <p class="small dim">İnsanlar tükenişe kalan tekrarı ortalama 1 eksik tahmin ediyor: 2 dediğinde aslında 3 kalmış olabilir.</p>
     <p class="small dim">Set sayımı Pelland ve ark. (2025), tükenişe yakınlığın yönü Robinson ve ark. (2024) ile Refalo ve ark. (2024), tekrar aralığı Lopez ve ark. (2021) çalışmalarına dayanır. Haftalık renkler Pelland ve ark. (2025), günlük üst sınır Remmert ve ark. ön baskısından gelir. Katsayıların kesin değerleri ile günlük 2 ve 5 puan sınırları tahmindir. Bu puanlar vücudunda yapılmış bir ölçüm değildir.</p>
-    <p class="small dim">Sürüm 2</p>`;
+    <p class="small dim">Sürüm 3</p>`;
 }
 
 // ---------- Alt pencereler ----------
