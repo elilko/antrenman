@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Antrenman</title>
+<meta name="theme-color" content="#17191c">
+<meta name="description" content="Set kaydı ve kas kas haftalık tahmini puan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="view"></main>
+<nav id="tabs" aria-label="Ekranlar">
+  <button data-act="tab" data-tab="train">Antrenman</button>
+  <button data-act="tab" data-tab="week">Hafta</button>
+  <button data-act="tab" data-tab="history">Geçmiş</button>
+  <button data-act="tab" data-tab="settings">Ayarlar</button>
+</nav>
+<dialog id="sheet" tabindex="-1"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="restore-file" accept=".json,application/json" hidden>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
